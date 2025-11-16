@@ -11,7 +11,9 @@ import pathlib
 from datetime import datetime, timezone
 
 # Model to use for generating summaries
-MODEL = "github/Llama-3.3-70B-Instruct"
+MODEL = "github/gpt-4.1"
+MAX_INPUT_CHARS = 20000
+TRUNCATION_NOTICE = "\n\n[Content truncated by cog automation to fit LLM token limits.]"
 
 # Get all subdirectories with their first commit dates
 research_dir = pathlib.Path.cwd()
@@ -89,9 +91,22 @@ for dirname, commit_date in subdirs_with_dates:
     elif readme_path.exists():
         # Generate new summary using llm command
         prompt = """Summarize this research project concisely. Write just 1 paragraph (3-5 sentences) followed by an optional short bullet list if there are key findings. Vary your opening - don't start with "This report" or "This research". Include 1-2 links to key tools/projects. Be specific but brief. No emoji."""
+        with open(readme_path, 'r') as f:
+            readme_content = f.read()
+
+        truncated = False
+        if len(readme_content) > MAX_INPUT_CHARS:
+            readme_content = readme_content[:MAX_INPUT_CHARS]
+            truncated = True
+
+        if truncated:
+            llm_input = readme_content + TRUNCATION_NOTICE
+        else:
+            llm_input = readme_content
+
         result = subprocess.run(
             ['llm', '-m', MODEL, '-s', prompt],
-            stdin=open(readme_path),
+            input=llm_input,
             capture_output=True,
             text=True,
             timeout=60
